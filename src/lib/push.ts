@@ -32,6 +32,19 @@ async function ensureAndroidChannels() {
   });
 }
 
+export type PushState = 'granted' | 'default' | 'denied' | 'unsupported' | 'needs_install';
+
+/** Natif : l'état exact est demandé de façon asynchrone dans registerForPush ; ici on reste optimiste. */
+export function getPushState(): PushState {
+  return Device.isDevice ? 'default' : 'unsupported';
+}
+
+export const isIos = () => Platform.OS === 'ios';
+export const isStandalone = () => true;
+export async function registerServiceWorker() {
+  return null;
+}
+
 export type PushRegistration =
   { status: 'granted'; token: string } | { status: 'denied' } | { status: 'unavailable'; reason: string };
 
@@ -39,7 +52,7 @@ export type PushRegistration =
  * Demande l'autorisation, récupère le jeton Expo et l'enregistre sur le profil.
  * Ne demande l'autorisation qu'une fois l'appairage terminé (moment où elle a du sens).
  */
-export async function registerForPush(userId: string): Promise<PushRegistration> {
+export async function registerForPush(userId: string, interactive = false): Promise<PushRegistration> {
   if (Platform.OS === 'web') return { status: 'unavailable', reason: 'web' };
   if (!Device.isDevice) return { status: 'unavailable', reason: 'Les notifications nécessitent un vrai téléphone.' };
 

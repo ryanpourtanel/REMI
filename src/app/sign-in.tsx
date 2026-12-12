@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { HeartLogo } from '@/components/heart-logo';
+import { InstallHint } from '@/components/push-card';
 import { Screen } from '@/components/screen';
 import { Button, Field, Text } from '@/components/ui';
 import { humanizeError } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
+import { isIos, isStandalone } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { spacing, useTheme } from '@/theme';
 
@@ -63,6 +65,8 @@ export default function SignIn() {
           Juste nous deux.
         </Text>
       </Animated.View>
+
+      {Platform.OS === 'web' && isIos() && !isStandalone() ? <InstallHint /> : null}
 
       {step === 'email' ? (
         <Animated.View entering={FadeInDown.delay(150)} style={{ gap: spacing.lg }}>

@@ -1,7 +1,5 @@
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
-
 import { todayKey } from './dates';
+import { saveAndShare } from './files';
 import { supabase } from './supabase';
 
 const TABLES = [
@@ -24,9 +22,10 @@ export async function exportOurData(): Promise<void> {
   const out: Record<string, unknown> = { app: 'Rémi', exported_at: new Date().toISOString() };
 
   for (const table of TABLES) {
-    const { data, error } = await supabase.from(table).select('*');
+    const columns = table === 'profiles' ? 'id, couple_id, display_name, birthday, agreement, timezone, created_at' : '*';
+    const { data, error } = await supabase.from(table).select(columns);
     if (error) throw error;
-    out[table] = table === 'profiles' ? (data ?? []).map(({ push_token: _omit, ...rest }) => rest) : data;
+    out[table] = data;
   }
 
   const links: Record<string, string> = {};
@@ -45,13 +44,7 @@ export async function exportOurData(): Promise<void> {
   );
   out.photo_links_valid_7_days = links;
 
-  const file = new File(Paths.cache, `remi-souvenirs-${todayKey()}.json`);
-  if (file.exists) file.delete();
-  file.create();
-  file.write(JSON.stringify(out, null, 2));
-
-  if (!(await Sharing.isAvailableAsync())) throw new Error("Le partage de fichiers n'est pas disponible sur cet appareil.");
-  await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Exporter nos souvenirs' });
+  await saveAndShare(`remi-souvenirs-${todayKey()}.json`, JSON.stringify(out, null, 2), 'application/json');
 }
 
 /** Suppression définitive du compte et des données personnelles (Edge Function « delete-account »). */

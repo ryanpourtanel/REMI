@@ -1,6 +1,14 @@
 // Edge Function « push » — appelée par le trigger public.dispatch_push (pg_net).
-// Envoie la notification via le service Expo Push en respectant les réglages du destinataire.
+// Envoie la notification en respectant les réglages du destinataire :
+//  - version web (PWA) : Web Push standard, signé avec les clés VAPID ;
+//  - app native éventuelle : service Expo Push.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import webpush from 'npm:web-push@3.6.7';
+
+const VAPID_PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY');
+const VAPID_PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY');
+const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:contact@example.com';
+if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
@@ -59,7 +67,7 @@ Deno.serve(async (req) => {
 
   const { data: profile } = await admin
     .from('profiles')
-    .select('push_token, notif_prefs, quiet_start, quiet_end, work_mode, lock_screen_private, timezone')
+    .select('push_token, web_push, notif_prefs, quiet_start, quiet_end, work_mode, lock_screen_private, timezone')
     .eq('id', n.recipient_id)
     .single();
 
@@ -69,7 +77,7 @@ Deno.serve(async (req) => {
       .update({ push_status, ...(pushed ? { pushed_at: new Date().toISOString() } : {}) })
       .eq('id', n.id);
 
-  if (!profile?.push_token) {
+  if (!profile?.push_token && !profile?.web_push) {
     await setStatus('no_token');
     return new Response('No token', { status: 200 });
   }
@@ -92,34 +100,61 @@ Deno.serve(async (req) => {
   const hideContent = profile.lock_screen_private || (n.sensitive && prefs.intimate_on_lockscreen !== true);
   const body = hideContent ? PRIVATE_BODY : n.body;
 
-  const message = {
-    to: profile.push_token,
-    title: n.title,
-    body,
-    data: { ...(n.data ?? {}), notification_id: n.id, type: n.type },
-    sound: quiet ? undefined : 'default',
-    priority: quiet ? 'normal' : 'high',
-    // iOS : en horaires silencieux, livrée discrètement dans le centre de notifications
-    interruptionLevel: quiet ? 'passive' : 'active',
-    channelId: quiet ? 'quiet' : 'default',
-  };
+  const route = typeof n.data?.route === 'string' ? n.data.route : '/';
+  const statuses: string[] = [];
 
-  const res = await fetch(EXPO_PUSH_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(message),
-  });
-  const json = await res.json().catch(() => null);
-  const ticket = json?.data;
-
-  if (ticket?.status === 'error') {
-    if (ticket.details?.error === 'DeviceNotRegistered') {
-      await admin.from('profiles').update({ push_token: null }).eq('id', n.recipient_id);
+  // --- Web Push (PWA) ---
+  if (profile.web_push) {
+    if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+      statuses.push('web:vapid_missing');
+    } else {
+      try {
+        await webpush.sendNotification(
+          profile.web_push,
+          JSON.stringify({ title: n.title, body, route, tag: n.type, silent: quiet }),
+          { TTL: 60 * 60 * 24, urgency: quiet ? 'low' : 'high' },
+        );
+        statuses.push(quiet ? 'web:sent_quiet' : 'web:sent');
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) {
+          await admin.from('profiles').update({ web_push: null }).eq('id', n.recipient_id); // abonnement expiré
+        }
+        statuses.push(`web:error:${code ?? 'unknown'}`);
+      }
     }
-    await setStatus(`error:${ticket.details?.error ?? ticket.message ?? 'unknown'}`);
-    return new Response('Push error', { status: 200 });
   }
 
-  await setStatus(quiet ? 'sent_quiet' : 'sent', true);
+  // --- Expo Push (app native) ---
+  if (profile.push_token) {
+    const message = {
+      to: profile.push_token,
+      title: n.title,
+      body,
+      data: { ...(n.data ?? {}), notification_id: n.id, type: n.type },
+      sound: quiet ? undefined : 'default',
+      priority: quiet ? 'normal' : 'high',
+      // iOS : en horaires silencieux, livrée discrètement dans le centre de notifications
+      interruptionLevel: quiet ? 'passive' : 'active',
+      channelId: quiet ? 'quiet' : 'default',
+    };
+    const res = await fetch(EXPO_PUSH_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(message),
+    });
+    const ticket = (await res.json().catch(() => null))?.data;
+    if (ticket?.status === 'error') {
+      if (ticket.details?.error === 'DeviceNotRegistered') {
+        await admin.from('profiles').update({ push_token: null }).eq('id', n.recipient_id);
+      }
+      statuses.push(`native:error:${ticket.details?.error ?? ticket.message ?? 'unknown'}`);
+    } else {
+      statuses.push(quiet ? 'native:sent_quiet' : 'native:sent');
+    }
+  }
+
+  const delivered = statuses.some((st) => st.includes(':sent'));
+  await setStatus(statuses.join(' '), delivered);
   return new Response('OK', { status: 200 });
 });

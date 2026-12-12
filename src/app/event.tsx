@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text as RNText, View } from 'react-native';
+import { Text as RNText, View } from 'react-native';
 
 import { DateField, ToggleRow } from '@/components/form';
 import { RemoteImage } from '@/components/remote-image';
@@ -8,6 +8,7 @@ import { Screen } from '@/components/screen';
 import { Button, Card, Chip, ErrorState, Field, Pressy, SkeletonCard, Text } from '@/components/ui';
 import { EVENT_CATEGORIES } from '@/content/catalog';
 import { useDeleteEvent, useEvent, useSaveEvent } from '@/hooks/use-events';
+import { confirmAction } from '@/lib/confirm';
 import { todayKey } from '@/lib/dates';
 import { humanizeError } from '@/lib/errors';
 import { pickImage, removeImage, uploadImage } from '@/lib/media';
@@ -94,20 +95,20 @@ function EventForm({
   };
 
   const remove = () =>
-    Alert.alert('Supprimer ce souvenir ?', 'Il disparaîtra de votre calendrier.', [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Supprimer',
-        style: 'destructive',
-        onPress: () =>
-          del.mutate(id!, {
-            onSuccess: async () => {
-              if (photoPath) await removeImage('memories', photoPath);
-              router.back();
-            },
-          }),
-      },
-    ]);
+    confirmAction({
+      title: 'Supprimer ce souvenir ?',
+      message: 'Il disparaîtra de votre calendrier.',
+      confirmText: 'Supprimer',
+    }).then(
+      (ok) =>
+        ok &&
+        del.mutate(id!, {
+          onSuccess: async () => {
+            if (photoPath) await removeImage('memories', photoPath);
+            router.back();
+          },
+        }),
+    );
 
   return (
     <Screen modal eyebrow="Notre histoire" title={id ? 'Modifier' : 'Nouveau souvenir'}>

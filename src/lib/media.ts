@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { File } from 'expo-file-system';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
+import { readLocalFile } from './files';
 import { supabase } from './supabase';
 
 export type Bucket = 'daily-photos' | 'memories';
@@ -45,7 +45,7 @@ export async function uploadImage(
   const longest = Math.max(image.width, image.height);
   const resize = longest > 1600 ? [{ resize: image.width >= image.height ? { width: 1600 } : { height: 1600 } }] : [];
   const out = await manipulateAsync(image.uri, resize, { compress: 0.8, format: SaveFormat.JPEG });
-  const body = await new File(out.uri).arrayBuffer();
+  const body = await readLocalFile(out.uri);
   const path = `${coupleId}/${userId}/${randomUUID()}.jpg`;
   const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: 'image/jpeg', upsert: false });
   if (error) throw error;

@@ -3,12 +3,12 @@
 ## 1. Vue d'ensemble
 
 ```
- iPhone de Ryan ─┐                                   ┌─ iPhone / Android de Marie
-  Expo app       │  HTTPS (TLS) + WebSocket Realtime  │  Expo app
+ Téléphone de Ryan ┐                                 ┌ Téléphone de Marie
+  PWA (Vercel)     │  HTTPS (TLS) + WebSocket Realtime │  PWA (Vercel)
                  ▼                                    ▼
         ┌──────────────────────── Supabase ────────────────────────┐
         │ Auth (OTP e-mail, hook liste blanche)                     │
-        │ Postgres + RLS ── triggers ──► notifications ──► pg_net ──┼──► Edge Function « push » ──► Expo Push ──► APNs / FCM
+        │ Postgres + RLS ── triggers ──► notifications ──► pg_net ──┼──► Edge Function « push » ──► Web Push (VAPID) / Expo Push
         │ Storage privé (daily-photos, memories), URL signées 1 h   │
         │ Realtime (postgres_changes filtré par RLS)                │
         │ pg_cron (rappels de dates)                                │
@@ -25,13 +25,14 @@ caractère privé d'un dépôt GitHub.
 | Couche | Choix |
 |---|---|
 | Navigation | Expo Router, garde d'accès `Stack.Protected` selon l'état : `signed_out → needs_profile → needs_couple → waiting_partner → ready` |
-| Onglets | `NativeTabs` (UITabBar natif : Liquid Glass sur iOS 26, Material sur Android), 5 onglets |
+| Plateformes | Web d'abord (PWA installable, `npm run build:web`, hébergée sur Vercel) ; mêmes écrans en natif. Les différences passent par des fichiers `*.web.ts(x)` : push, fichiers, routage des notifications, onglets |
+| Onglets | Web : barre flottante en verre dépoli (`(tabs)/_layout.web.tsx`). Natif : `NativeTabs` (Liquid Glass sur iOS 26) |
 | Données | TanStack Query (cache, chargements, erreurs, nouvelles tentatives) ; un hook par domaine dans `src/hooks` |
 | Temps réel | `RealtimeSync` : un canal par couple, chaque changement invalide les clés de cache concernées |
-| Session | `LargeSecureStore` : session chiffrée AES-256 dont la clé est dans le Keychain / Keystore |
+| Session | Natif : `LargeSecureStore`, session chiffrée AES-256 dont la clé est dans le Keychain / Keystore. Web : stockage local du navigateur, propre à l'app installée |
 | Animations | Reanimated 4 (ressorts, apparitions), retours haptiques systématiques (`lib/haptics`) |
 | Images | expo-image (cache disque indexé par chemin), compression 1600 px / JPEG 80 %, **EXIF supprimés** |
-| Biométrie | `AppLock` : Face ID / empreinte à l'ouverture (option) et pour afficher les moments intimes |
+| Biométrie | Natif : `AppLock`, Face ID / empreinte à l'ouverture (option) et pour afficher les moments intimes. Web : pas encore (piste : WebAuthn / passkeys) |
 
 ### États de chargement et d'erreur
 Chaque écran gère les trois états : squelettes animés (`Skeleton`, `SkeletonCard`), erreurs en langage doux avec
@@ -86,7 +87,14 @@ Code à 8 caractères (alphabet sans caractères ambigus, ~8,5·10¹¹ combinais
    - **horaires silencieux** (fuseau du destinataire) → envoi sans son, `interruptionLevel: passive`, canal Android discret ;
    - **écran verrouillé** : contenu masqué si demandé ; les attentions **intimes** sont *toujours* masquées
      (« Tu as reçu quelque chose dans Rémi ❤️ ») sauf activation explicite.
-4. Jeton invalide (`DeviceNotRegistered`) → jeton effacé.
+4. Envoi : **Web Push** chiffré (VAPID, urgence basse en horaires silencieux) vers l'abonnement du navigateur
+   (`profiles.web_push`), et/ou **Expo Push** vers le jeton natif. Les jetons ne sont lisibles par personne côté
+   client (privilèges par colonne) ; l'app n'en connaît que la présence via `my_push_status()`.
+5. Abonnement expiré (404 / 410) ou jeton invalide (`DeviceNotRegistered`) → effacé.
+
+Sur iPhone, Web Push exige iOS 16.4+ et une app **ajoutée à l'écran d'accueil** ; l'autorisation se demande au
+toucher d'un bouton (`PushCard`). Le service worker (`public/sw.js`) affiche la notification et, au toucher,
+ouvre l'écran concerné. Il ne met rien en cache : aucune donnée ne reste sur le téléphone hors de l'app.
 
 Aucune notification n'est générée par l'absence de réponse : il n'existe aucun job de relance. Les moments intimes du
 calendrier ne déclenchent jamais de notification et n'apparaissent pas sur l'accueil.

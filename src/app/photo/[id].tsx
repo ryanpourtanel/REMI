@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text as RNText, View } from 'react-native';
+import { Text as RNText, View } from 'react-native';
 
 import { RemoteImage } from '@/components/remote-image';
 import { Screen } from '@/components/screen';
@@ -8,6 +8,7 @@ import { Avatar, Button, Card, ErrorState, Field, Pressy, SkeletonCard, Text } f
 import { QUICK_REACTIONS } from '@/content/attentions';
 import { useAddComment, useDeletePhoto, usePhoto, usePhotoComments } from '@/hooks/use-photos';
 import { formatLong, formatTime } from '@/lib/dates';
+import { confirmAction } from '@/lib/confirm';
 import { humanizeError } from '@/lib/errors';
 import { useBubble } from '@/providers/session';
 import { radius, spacing, useTheme } from '@/theme';
@@ -43,10 +44,11 @@ export default function PhotoDetail() {
   const notes = (comments.data ?? []).filter((x) => x.body);
 
   const remove = () =>
-    Alert.alert('Supprimer cette photo ?', 'Elle disparaîtra pour vous deux.', [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Supprimer', style: 'destructive', onPress: () => del.mutate(p, { onSuccess: () => router.back() }) },
-    ]);
+    confirmAction({
+      title: 'Supprimer cette photo ?',
+      message: 'Elle disparaîtra pour vous deux.',
+      confirmText: 'Supprimer',
+    }).then((ok) => ok && del.mutate(p, { onSuccess: () => router.back() }));
 
   return (
     <Screen modal contentStyle={{ paddingTop: 100 }}>

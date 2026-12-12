@@ -7,6 +7,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { AttentionBar } from '@/components/attention-bar';
 import { AttentionBurst } from '@/components/attention-burst';
 import { MoodCard } from '@/components/mood-card';
+import { PushCard } from '@/components/push-card';
 import { RemoteImage } from '@/components/remote-image';
 import { Screen } from '@/components/screen';
 import { Avatar, Button, Card, Pressy, SectionTitle, Skeleton, Text } from '@/components/ui';
@@ -90,6 +91,8 @@ export default function Home() {
             </View>
           </Card>
         </Animated.View>
+
+        <PushCard userId={userId} partnerName={partner.display_name} />
 
         {/* Attentions rapides */}
         <View>

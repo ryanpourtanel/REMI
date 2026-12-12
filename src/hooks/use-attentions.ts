@@ -47,7 +47,11 @@ export function useMarkSeen() {
       const { error } = await supabase.from('attentions').update({ seen_at: new Date().toISOString() }).in('id', ids);
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['attentions'] }),
+    // La fenêtre se ferme tout de suite, sans attendre la réponse du serveur.
+    onMutate: (ids: string[]) => {
+      qc.setQueriesData<Attention[]>({ queryKey: ['attentions', 'unseen'] }, (old) => old?.filter((a) => !ids.includes(a.id)));
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['attentions'] }),
   });
 }
 

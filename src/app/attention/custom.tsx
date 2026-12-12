@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text as RNText, View } from 'react-native';
+import { Text as RNText, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
 import { Button, Card, Field, Pressy, SectionTitle, Text } from '@/components/ui';
 import { useCreateCustomAttention, useCustomAttentions, useDeleteCustomAttention } from '@/hooks/use-attentions';
 import { humanizeError } from '@/lib/errors';
+import { confirmAction } from '@/lib/confirm';
 import { useBubble } from '@/providers/session';
 import { spacing } from '@/theme';
 
@@ -54,10 +55,9 @@ export default function CustomAttention() {
                   <Text
                     tone="danger"
                     onPress={() =>
-                      Alert.alert('Supprimer ce bouton ?', undefined, [
-                        { text: 'Annuler', style: 'cancel' },
-                        { text: 'Supprimer', style: 'destructive', onPress: () => remove.mutate(a.id) },
-                      ])
+                      confirmAction({ title: 'Supprimer ce bouton ?', confirmText: 'Supprimer' }).then(
+                        (ok) => ok && remove.mutate(a.id),
+                      )
                     }>
                     Supprimer
                   </Text>

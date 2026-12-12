@@ -22,7 +22,7 @@ interface SessionContextValue {
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 const PROFILE_COLUMNS =
-  'id, couple_id, display_name, birthday, agreement, timezone, push_token, notif_prefs, quiet_start, quiet_end, work_mode, lock_screen_private';
+  'id, couple_id, display_name, birthday, agreement, timezone, notif_prefs, quiet_start, quiet_end, work_mode, lock_screen_private';
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
@@ -69,9 +69,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!userId) return;
     const channel = supabase
       .channel(`bubble:${userId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () =>
-        qc.invalidateQueries({ queryKey: ['bubble', userId] }),
-      )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'couples' }, () =>
         qc.invalidateQueries({ queryKey: ['bubble', userId] }),
       )

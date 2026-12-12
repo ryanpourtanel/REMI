@@ -98,6 +98,23 @@ export function DateField({
   const [open, setOpen] = useState(false);
   const date = value ? parseDay(value) : new Date();
 
+  if (Platform.OS === 'web') {
+    return (
+      <Row
+        label={label}
+        last
+        right={
+          <WebInput
+            type="date"
+            value={value ?? ''}
+            max={maximumDate ? toDayKey(maximumDate) : undefined}
+            onChange={(v) => onChange(v || (optional ? null : value))}
+          />
+        }
+      />
+    );
+  }
+
   if (Platform.OS === 'ios') {
     return (
       <Row
@@ -154,6 +171,27 @@ export function DateField({
 export function TimeField({ label, value, onChange }: { label: string; value: Date; onChange: (d: Date) => void }) {
   const { c } = useTheme();
   const [open, setOpen] = useState(false);
+  if (Platform.OS === 'web') {
+    const hhmm = `${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`;
+    return (
+      <Row
+        label={label}
+        right={
+          <WebInput
+            type="time"
+            value={hhmm}
+            onChange={(v) => {
+              if (!v) return;
+              const [h, m] = v.split(':').map(Number);
+              const d = new Date(value);
+              d.setHours(h, m, 0, 0);
+              onChange(d);
+            }}
+          />
+        }
+      />
+    );
+  }
   if (Platform.OS === 'ios') {
     return (
       <Row
@@ -192,5 +230,38 @@ export function TimeField({ label, value, onChange }: { label: string; value: Da
         />
       ) : null}
     </>
+  );
+}
+
+/** Champ natif du navigateur (sélecteur de date/heure du système, y compris sur iPhone). */
+function WebInput({
+  type,
+  value,
+  max,
+  onChange,
+}: {
+  type: 'date' | 'time';
+  value: string;
+  max?: string;
+  onChange: (v: string) => void;
+}) {
+  const { c } = useTheme();
+  return (
+    <input
+      type={type}
+      value={value}
+      max={max}
+      onChange={(e) => onChange(e.target.value)}
+      style={{
+        font: 'inherit',
+        fontSize: 16, // évite le zoom automatique de Safari
+        color: c.text,
+        background: c.surfaceMuted,
+        border: `1px solid ${c.border}`,
+        borderRadius: radius.sm,
+        padding: '6px 10px',
+        colorScheme: 'light dark',
+      }}
+    />
   );
 }

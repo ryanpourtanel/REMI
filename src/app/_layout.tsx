@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from 'expo-router';
-import * as Notifications from 'expo-notifications';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -10,6 +9,7 @@ import { AppLock } from '@/components/app-lock';
 import { HeartLogo } from '@/components/heart-logo';
 import { Button, Text } from '@/components/ui';
 import { humanizeError } from '@/lib/errors';
+import { useNotificationRouting } from '@/lib/notification-routing';
 import { isConfigured } from '@/lib/supabase';
 import { RealtimeSync } from '@/providers/realtime';
 import { SessionProvider, useSession } from '@/providers/session';
@@ -59,14 +59,7 @@ function Navigator() {
   }, [status]);
 
   // Ouvrir l'écran correspondant quand on touche une notification.
-  const lastResponse = Notifications.useLastNotificationResponse();
-  useEffect(() => {
-    if (status !== 'ready' || !lastResponse) return;
-    const route = lastResponse.notification.request.content.data?.route;
-    if (typeof route === 'string' && route.startsWith('/')) {
-      router.navigate(route as never);
-    }
-  }, [lastResponse, status]);
+  useNotificationRouting(status === 'ready');
 
   if (status === 'loading') return <Splash />;
   if (status === 'error') return <Splash error={humanizeError(error)} onRetry={refresh} />;

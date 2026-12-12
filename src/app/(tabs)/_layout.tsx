@@ -10,9 +10,10 @@ export default function TabsLayout() {
   const { c } = useTheme();
   const { userId } = useSession();
 
-  // L'autorisation de notifications est demandée une fois la bulle formée, quand elle a du sens.
+  // Natif : autorisation demandée une fois la bulle formée. Web : abonnement rafraîchi
+  // silencieusement si déjà autorisé (la première demande passe par un bouton, cf. PushCard).
   useEffect(() => {
-    if (userId) registerForPush(userId).catch(() => {});
+    if (userId) registerForPush(userId, false).catch(() => {});
   }, [userId]);
 
   return (

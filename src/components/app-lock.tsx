@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 
 import { spacing, useTheme } from '@/theme';
 
@@ -27,6 +27,7 @@ const LockContext = createContext<LockContextValue>({
 export const useAppLock = () => useContext(LockContext);
 
 async function authenticate(reason = 'Déverrouiller Rémi') {
+  if (Platform.OS === 'web') return true; // pas de biométrie dans le navigateur : le code du téléphone protège l'accès
   const hasHardware = await LocalAuthentication.hasHardwareAsync();
   const enrolled = await LocalAuthentication.isEnrolledAsync();
   if (!hasHardware || !enrolled) return true; // pas de biométrie : le code de l'appareil reste la protection

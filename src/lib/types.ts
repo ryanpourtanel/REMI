@@ -14,7 +14,6 @@ export interface Profile {
   birthday: string | null;
   agreement: Agreement;
   timezone: string;
-  push_token: string | null;
   notif_prefs: NotifPrefs;
   quiet_start: string | null;
   quiet_end: string | null;

@@ -1,15 +1,17 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 
 import { useAppLock } from '@/components/app-lock';
 import { DateField, Row, TimeField, ToggleRow } from '@/components/form';
 import { Screen } from '@/components/screen';
 import { Button, Card, Chip, Field, SectionTitle, Text } from '@/components/ui';
 import { dateToTime, timeToDate } from '@/lib/dates';
+import { confirmAction } from '@/lib/confirm';
 import { humanizeError } from '@/lib/errors';
 import { deleteMyAccount, exportOurData } from '@/lib/export';
-import { registerForPush, unregisterPush } from '@/lib/push';
+import { useEnablePush, usePushStatus } from '@/hooks/use-push';
+import { unregisterPush } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import type { Agreement, NotifPrefs, Profile } from '@/lib/types';
 import { useBubble, useSession } from '@/providers/session';
@@ -32,6 +34,8 @@ export default function Settings() {
   const { lockEnabled, setLockEnabled } = useAppLock();
   const [name, setName] = useState(me.display_name);
   const [error, setError] = useState<string | null>(null);
+  const pushStatus = usePushStatus();
+  const enablePush = useEnablePush(me.id);
 
   const updateMe = useMutation({
     mutationFn: async (patch: Partial<Profile>) => {
@@ -58,18 +62,13 @@ export default function Settings() {
   const quiet = Boolean(me.quiet_start && me.quiet_end);
 
   const confirmDelete = () =>
-    Alert.alert(
-      'Supprimer mon compte ?',
-      `Tes photos, réponses, humeurs et attentions seront définitivement supprimées. ${partner.display_name} conservera les souvenirs communs du calendrier. Cette action est irréversible.`,
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Tout supprimer',
-          style: 'destructive',
-          onPress: () => deleteMyAccount().catch((e) => setError(humanizeError(e))),
-        },
-      ],
-    );
+    confirmAction({
+      title: 'Supprimer mon compte ?',
+      message: `Tes photos, réponses, humeurs et attentions seront définitivement supprimées. ${partner.display_name} conservera les souvenirs communs du calendrier. Cette action est irréversible.`,
+      confirmText: 'Tout supprimer',
+    }).then((ok) => {
+      if (ok) deleteMyAccount().catch((e) => setError(humanizeError(e)));
+    });
 
   return (
     <Screen modal contentStyle={{ paddingTop: 140 }}>
@@ -189,14 +188,18 @@ export default function Settings() {
             onChange={(v) => setPref('intimate_on_lockscreen', v)}
           />
           <Row
-            label={me.push_token ? 'Notifications actives sur ce téléphone' : 'Activer les notifications'}
+            label={pushStatus.data?.active ? 'Notifications actives sur cet appareil' : 'Activer les notifications'}
             onPress={async () => {
-              const r = await registerForPush(me.id);
-              if (r.status === 'denied') Linking.openSettings();
-              if (r.status === 'unavailable') setError(r.reason);
-              refresh();
+              const r = await enablePush.mutateAsync().catch((e) => {
+                setError(humanizeError(e));
+                return null;
+              });
+              if (r?.status === 'denied' && Platform.OS !== 'web') Linking.openSettings();
+              if (r?.status === 'denied' && Platform.OS === 'web')
+                setError('Notifications bloquées : autorise-les dans les réglages du navigateur.');
+              if (r?.status === 'unavailable') setError(r.reason);
             }}
-            right={<Text tone="accent">{me.push_token ? '✓' : 'Activer'}</Text>}
+            right={<Text tone="accent">{pushStatus.data?.active ? '✓' : 'Activer'}</Text>}
             last
           />
         </Card>
@@ -205,12 +208,14 @@ export default function Settings() {
       <View>
         <SectionTitle title="Sécurité & données" />
         <Card style={{ paddingVertical: spacing.xs }}>
-          <ToggleRow
-            label="Verrouiller Rémi"
-            detail="Face ID / empreinte à l’ouverture"
-            value={lockEnabled}
-            onChange={(v) => setLockEnabled(v)}
-          />
+          {Platform.OS !== 'web' ? (
+            <ToggleRow
+              label="Verrouiller Rémi"
+              detail="Face ID / empreinte à l’ouverture"
+              value={lockEnabled}
+              onChange={(v) => setLockEnabled(v)}
+            />
+          ) : null}
           <Row
             label="Exporter nos souvenirs"
             detail="Fichier JSON + liens des photos (7 jours)"

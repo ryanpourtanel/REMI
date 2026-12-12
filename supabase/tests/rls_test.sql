@@ -159,4 +159,23 @@ select pg_temp.check((select count(*) from public.notifications where type = 'ev
 select public.send_date_reminders();
 select pg_temp.check(true, 'rappels de dates exécutés sans erreur');
 
+-- Version web : les jetons de notification ne sont jamais lisibles par le client -------------
+reset role;
+update public.profiles set push_token = 'ExponentPushToken[secret]', web_push = '{"endpoint":"https://x"}' where display_name = 'Ryan';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  perform push_token from public.profiles;
+  raise exception 'ÉCHEC : jeton push lisible';
+exception when insufficient_privilege then raise notice 'ok — le jeton push du partenaire est illisible';
+end $$;
+do $$ begin
+  perform web_push from public.profiles;
+  raise exception 'ÉCHEC : abonnement web lisible';
+exception when insufficient_privilege then raise notice 'ok — l''abonnement Web Push est illisible';
+end $$;
+select pg_temp.check((select count(*) from public.profiles) = 2, 'les profils restent lisibles (colonnes autorisées)');
+update public.profiles set web_push = '{"endpoint":"https://y"}' where id = auth.uid();
+select pg_temp.check((select web from public.my_push_status()), 'chacun enregistre son abonnement et connaît son état');
+reset role;
+
 select 'TOUS LES TESTS SONT PASSÉS' as resultat;
