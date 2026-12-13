@@ -5,7 +5,7 @@ question du jour à révélation simultanée, calendrier de notre histoire, hume
 
 - **App** : React Native + Expo SDK 58 (Expo Router, React Compiler), publiée comme **app web installable**
   (PWA publiée sur GitHub Pages) ; la même base peut aussi produire des apps natives iOS / Android
-- **Backend** : Supabase (Postgres + RLS, Auth OTP e-mail, Storage privé, Realtime, Edge Functions, pg_cron)
+- **Backend** : Supabase (Postgres + RLS, Auth e-mail + mot de passe, Storage privé, Realtime, Edge Functions, pg_cron)
 - **Push** : Web Push standard (VAPID) pour la PWA, Expo Push pour le natif, déclenchés par des triggers Postgres
 
 ## Démarrer
@@ -34,7 +34,7 @@ PGHOST=… PGUSER=postgres ./supabase/tests/run.sh   # 35 tests RLS sur un Postg
 src/
   app/                  Écrans (Expo Router)
     (tabs)/             Nous · Souvenirs · Jouer · Se parler · Notre monde
-    sign-in, onboarding Connexion par code e-mail, profil, appairage
+    sign-in, onboarding Connexion, profil, appairage
     photo/, event, game/, attention/, settings
   components/           Design system (ui.tsx) et composants métier
   hooks/                Accès aux données (TanStack Query) par domaine

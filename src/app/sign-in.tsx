@@ -13,46 +13,53 @@ import { supabase } from '@/lib/supabase';
 import { spacing, useTheme } from '@/theme';
 
 /**
- * Connexion sans mot de passe : un code à 6 chiffres est envoyé par e-mail.
- * Seules les deux adresses autorisées côté serveur peuvent créer un compte.
+ * Connexion par e-mail et mot de passe. Aucun e-mail n'est envoyé : le service d'envoi gratuit de
+ * Supabase ne livre qu'aux membres du projet. Seules les deux adresses autorisées côté serveur
+ * (hook « Before User Created ») peuvent créer un compte, et les inscriptions sont ensuite fermées.
  */
 export default function SignIn() {
   const { c } = useTheme();
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const sendCode = async () => {
+  const submit = async () => {
     setError(null);
     const clean = email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(clean)) return setError('Cette adresse e-mail semble incomplète.');
+    if (password.length < 8) return setError('Le mot de passe doit faire au moins 8 caractères.');
+    if (mode === 'signup' && password !== confirm) return setError('Les deux mots de passe ne correspondent pas.');
     setLoading(true);
-    const { error: e } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: true } });
+    const { error: e } =
+      mode === 'signup'
+        ? await supabase.auth.signUp({ email: clean, password })
+        : await supabase.auth.signInWithPassword({ email: clean, password });
     setLoading(false);
     if (e) {
       haptic.warning();
       return setError(
-        /privée|403|not allowed|Signups/i.test(e.message)
+        /privée|réservée|not allowed|Signups not allowed|hook/i.test(e.message)
           ? 'Rémi est réservée à deux personnes. Cette adresse n’est pas autorisée.'
-          : humanizeError(e),
+          : /already registered|already exists/i.test(e.message)
+            ? 'Ce compte existe déjà : connecte-toi avec ton mot de passe.'
+            : /Invalid login credentials/i.test(e.message)
+              ? 'Adresse ou mot de passe incorrect.'
+              : /Email not confirmed/i.test(e.message)
+                ? 'Ce compte n’est pas encore activé.'
+                : humanizeError(e),
       );
     }
     haptic.success();
-    setStep('code');
+    // En cas de succès, la session change et la navigation suit automatiquement.
   };
 
-  const verify = async () => {
+  const switchMode = () => {
     setError(null);
-    setLoading(true);
-    const { error: e } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email' });
-    setLoading(false);
-    if (e) {
-      haptic.warning();
-      setError(humanizeError(e));
-    }
-    // En cas de succès, la session change et la navigation suit automatiquement.
+    setConfirm('');
+    setMode(mode === 'signin' ? 'signup' : 'signin');
   };
 
   return (
@@ -68,45 +75,55 @@ export default function SignIn() {
 
       {Platform.OS === 'web' && isIos() && !isStandalone() ? <InstallHint /> : null}
 
-      {step === 'email' ? (
-        <Animated.View entering={FadeInDown.delay(150)} style={{ gap: spacing.lg }}>
+      <Animated.View entering={FadeInDown.delay(150)} style={{ gap: spacing.lg }}>
+        <Field
+          label="Ton adresse e-mail"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="toi@exemple.fr"
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          textContentType="emailAddress"
+        />
+        <Field
+          label={mode === 'signup' ? 'Choisis un mot de passe' : 'Ton mot de passe'}
+          value={password}
+          onChangeText={setPassword}
+          placeholder="8 caractères minimum"
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+          textContentType={mode === 'signup' ? 'newPassword' : 'password'}
+          onSubmitEditing={mode === 'signin' ? submit : undefined}
+        />
+        {mode === 'signup' ? (
           <Field
-            label="Ton adresse e-mail"
-            value={email}
-            onChangeText={setEmail}
-            placeholder="toi@exemple.fr"
+            label="Encore une fois"
+            value={confirm}
+            onChangeText={setConfirm}
+            secureTextEntry
             autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            textContentType="emailAddress"
-            returnKeyType="send"
-            onSubmitEditing={sendCode}
+            autoComplete="new-password"
+            textContentType="newPassword"
+            onSubmitEditing={submit}
           />
-          <Button title="Recevoir mon code" onPress={sendCode} loading={loading} disabled={!email} />
-        </Animated.View>
-      ) : (
-        <Animated.View entering={FadeInDown} style={{ gap: spacing.lg }}>
-          <Text center tone="secondary">
-            Un code vient d’être envoyé à {email.trim()}.
-          </Text>
-          <Field
-            label="Code reçu"
-            value={code}
-            onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
-            placeholder="123456"
-            keyboardType="number-pad"
-            textContentType="oneTimeCode"
-            autoComplete="one-time-code"
-            style={{ fontSize: 26, letterSpacing: 8, textAlign: 'center' }}
-            onSubmitEditing={verify}
+        ) : null}
+        <Button
+          title={mode === 'signup' ? 'Créer mon compte' : 'Entrer dans notre bulle'}
+          onPress={submit}
+          loading={loading}
+          disabled={!email || !password}
+        />
+        <View style={{ alignItems: 'center' }}>
+          <Button
+            title={mode === 'signin' ? 'Première fois ? Créer mon compte' : 'J’ai déjà un compte'}
+            variant="ghost"
+            size="md"
+            onPress={switchMode}
           />
-          <Button title="Entrer dans notre bulle" onPress={verify} loading={loading} disabled={code.length < 6} />
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.lg }}>
-            <Button title="Changer d’adresse" variant="ghost" size="md" onPress={() => setStep('email')} />
-            <Button title="Renvoyer" variant="ghost" size="md" onPress={sendCode} />
-          </View>
-        </Animated.View>
-      )}
+        </View>
+      </Animated.View>
 
       {error ? (
         <Text center tone="danger" accessibilityLiveRegion="polite">

@@ -7,7 +7,7 @@
   PWA (Pages)     │  HTTPS (TLS) + WebSocket Realtime │  PWA (Pages)
                  ▼                                    ▼
         ┌──────────────────────── Supabase ────────────────────────┐
-        │ Auth (OTP e-mail, hook liste blanche)                     │
+        │ Auth (e-mail + mot de passe, hook liste blanche)          │
         │ Postgres + RLS ── triggers ──► notifications ──► pg_net ──┼──► Edge Function « push » ──► Web Push (VAPID) / Expo Push
         │ Storage privé (daily-photos, memories), URL signées 1 h   │
         │ Realtime (postgres_changes filtré par RLS)                │
@@ -103,7 +103,7 @@ calendrier ne déclenchent jamais de notification et n'apparaissent pas sur l'ac
 
 | Exigence | Mise en œuvre |
 |---|---|
-| Authentification | OTP e-mail (sans mot de passe), création de compte limitée à deux adresses par hook serveur |
+| Authentification | E-mail + mot de passe (aucun e-mail envoyé), création de compte limitée à deux adresses par hook serveur, inscriptions fermées une fois les deux comptes créés |
 | Appairage unique | Code haché, 48 h, usage unique, 2 membres max (trigger) |
 | Base privée | RLS sur toutes les tables, privilèges colonne par colonne, `anon` sans aucun droit |
 | Photos | Buckets privés, chemins aléatoires, politiques Storage alignées sur la RLS (mode surprise jusqu'au fichier), URL signées 1 h, EXIF supprimés |

@@ -10,7 +10,7 @@ Il faut compter environ 45 minutes la première fois. Tout est gratuit :
 - un ordinateur avec [Node.js 20+](https://nodejs.org), pour quelques commandes (étapes 1.2 et 1.5).
 
 > Le dépôt GitHub peut être public : il ne contient ni données ni secret. La confidentialité repose sur
-> la connexion par code e-mail réservée à vos deux adresses, et sur les règles de sécurité de la base (RLS).
+> la connexion réservée à vos deux adresses, et sur les règles de sécurité de la base (RLS).
 > Les clés secrètes ne vont **jamais** dans le dépôt : uniquement dans les secrets Supabase.
 
 ---
@@ -27,19 +27,18 @@ npx supabase link --project-ref <ref>
 npx supabase db push          # applique supabase/migrations/*.sql dans l'ordre
 ```
 
-### 1.3 Authentification (code à 6 chiffres par e-mail)
-1. **Authentication → Providers → Email** : activé, *Confirm email* activé.
-2. **Authentication → Email Templates → Magic Link** : remplacer le contenu par un texte contenant le code, par ex. :
-   ```html
-   <h2>Rémi ❤️</h2><p>Ton code : <strong>{{ .Token }}</strong></p><p>Il expire dans une heure.</p>
-   ```
-   Faire de même pour **Confirm signup** (premier envoi).
-3. **Authentication → Hooks → Before User Created** : type *Postgres*, fonction `public.hook_before_user_created`.
-4. **SQL Editor** — déclarer les deux seules adresses autorisées :
+### 1.3 Authentification (e-mail + mot de passe)
+Le service d'e-mail gratuit de Supabase n'envoie qu'aux membres du projet : Rémi n'envoie donc aucun e-mail.
+1. **Authentication → Sign In / Providers → Email** : activé, **Confirm email désactivé**.
+2. **Authentication → Hooks → Before User Created** : type *Postgres*, fonction `public.hook_before_user_created`.
+3. **SQL Editor** — déclarer les deux seules adresses autorisées :
    ```sql
    insert into private.allowed_emails (email) values ('adresse-de-ryan@exemple.fr'), ('adresse-de-marie@exemple.fr');
    ```
-5. (Recommandé) **Authentication → SMTP Settings** : brancher un SMTP (Brevo, Resend…) ; le SMTP intégré est très limité.
+4. Une fois vos deux comptes créés : **Authentication → Sign In / Providers → Allow new users to sign up : désactivé**.
+
+Mot de passe oublié : un service d'e-mail (SMTP : Brevo, Resend…) est nécessaire pour l'envoyer ; sinon,
+réinitialisez-le depuis **Authentication → Users**.
 
 ### 1.4 Secrets pour les notifications push
 Générez un secret aléatoire (`openssl rand -hex 32`), puis dans le **SQL Editor** :
@@ -53,7 +52,7 @@ Générez une paire de clés pour les notifications web (VAPID), une fois pour t
 ```bash
 npx web-push generate-vapid-keys
 ```
-Gardez les deux clés de côté. La **publique** ira aussi dans les variables GitHub (étape 2.2) ; la **privée** reste
+Gardez les deux clés de côté. La **publique** ira aussi dans `.env.production` (étape 2.2) ; la **privée** reste
 uniquement dans Supabase, ne la collez nulle part ailleurs.
 ```bash
 npx supabase secrets set VAPID_PUBLIC_KEY=<CLE_PUBLIQUE> VAPID_PRIVATE_KEY=<CLE_PRIVEE> VAPID_SUBJECT=mailto:<votre-adresse>
@@ -83,25 +82,15 @@ modification de `main`, à l'adresse **https://ryanpourtanel.github.io/REMI/**.
 Dépôt → **Settings → Pages → Build and deployment → Source : GitHub Actions**.
 
 ### 2.2 Relier le site à Supabase
-Dans **Project Settings → API** de Supabase, notez la *Project URL* et la clé **anon public**. Ces
-valeurs sont publiques par nature : la sécurité repose sur les règles RLS. Ne prenez **jamais** la clé
-`service_role`.
-
-Dépôt → **Settings → Secrets and variables → Actions → onglet Variables**, ajoutez :
-
-| Nom | Valeur |
-|---|---|
-| `EXPO_PUBLIC_SUPABASE_URL` | la Project URL |
-| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | la clé anon public |
-| `EXPO_PUBLIC_VAPID_PUBLIC_KEY` | la clé VAPID **publique** (1.5) |
-
-Puis **Actions → Site web → Run workflow** pour reconstruire le site avec ces valeurs.
+Le fichier `.env.production` contient la *Project URL*, la clé **anon public** (Project Settings → API)
+et la clé VAPID **publique**. Ces valeurs sont publiques par nature : la sécurité repose sur les règles
+RLS. N'y mettez **jamais** la clé `service_role` ni la clé VAPID privée.
 
 ### 2.3 Prévenir Supabase de l'adresse du site
 **Authentication → URL Configuration** : **Site URL** = `https://ryanpourtanel.github.io/REMI/`.
 
 > Autre hébergeur possible : Vercel (`vercel.json` est prêt). Importez le dépôt, ajoutez les trois
-> mêmes variables dans **Environment Variables**, sans `REMI_BASE_PATH` puisque le site est alors à la
+> mêmes valeurs dans **Environment Variables**, sans `REMI_BASE_PATH` puisque le site est alors à la
 > racine de son domaine.
 
 ### 2.4 Installer sur vos téléphones
@@ -118,7 +107,7 @@ vibrations au toucher sur iPhone (Safari ne les permet pas).
 
 ## 3. Première utilisation
 
-1. Ryan ouvre Rémi depuis l'icône, saisit son e-mail, entre le code reçu, choisit son prénom.
+1. Ryan ouvre Rémi depuis l'icône, touche **Première fois ? Créer mon compte**, choisit un mot de passe puis son prénom.
 2. **Créer notre bulle** → (date de début facultative) → un code à 8 caractères s'affiche, valable 48 h, usage unique.
 3. Marie se connecte de la même façon puis **J'ai reçu un code** → la bulle s'ouvre chez les deux, en direct.
 4. Sur l'accueil, chacun touche **Activer les notifications** et accepte. Envoyez un premier « ❤️ Je pense à toi ».
@@ -130,10 +119,10 @@ vibrations au toucher sur iPhone (Safari ne les permet pas).
 | Symptôme | Piste |
 |---|---|
 | « Cette adresse n'est pas autorisée » | Adresse absente de `private.allowed_emails` ou hook non branché (1.3). |
-| Pas de code reçu | Modèle d'e-mail sans `{{ .Token }}` ; limites du SMTP intégré ; dossier spam. |
-| Pas de notification | `select push_status from notifications order by created_at desc limit 5;` : `not_configured` → étape 1.4 ; `no_token` → notifications pas activées sur ce téléphone (sur iPhone : app ouverte depuis l'icône ?) ; erreur `web:` → clés VAPID (1.5 et 2.2) différentes entre Supabase et GitHub. |
+| « Adresse ou mot de passe incorrect » | Vérifier l'adresse ; un compte se crée une seule fois, ensuite on se connecte. |
+| Pas de notification | `select push_status from notifications order by created_at desc limit 5;` : `not_configured` → étape 1.4 ; `no_token` → notifications pas activées sur ce téléphone (sur iPhone : app ouverte depuis l'icône ?) ; erreur `web:` → clés VAPID (1.5 et 2.2) différentes entre les secrets Supabase et `.env.production`. |
 | « Activer les notifications » ne fait rien sur iPhone | Rémi est ouvert dans Safari et non depuis l'icône (2.4), ou iOS antérieur à 16.4. Si vous avez refusé : Réglages → Notifications → Rémi. |
-| Écran « Configuration requise » | Variables absentes (2.2) : ajoutez-les puis relancez **Actions → Site web → Run workflow**. |
+| Écran « Configuration requise » | Valeurs absentes de `.env.production` (2.2). |
 
 ## 5. Sauvegardes, export et suppression
 - Le plan Supabase Pro inclut des sauvegardes quotidiennes ; en gratuit, exportez régulièrement (`npx supabase db dump`).
