@@ -4,7 +4,7 @@
 
 ```
  Téléphone de Ryan ┐                                 ┌ Téléphone de Marie
-  PWA (Vercel)     │  HTTPS (TLS) + WebSocket Realtime │  PWA (Vercel)
+  PWA (Pages)     │  HTTPS (TLS) + WebSocket Realtime │  PWA (Pages)
                  ▼                                    ▼
         ┌──────────────────────── Supabase ────────────────────────┐
         │ Auth (OTP e-mail, hook liste blanche)                     │
@@ -25,7 +25,7 @@ caractère privé d'un dépôt GitHub.
 | Couche | Choix |
 |---|---|
 | Navigation | Expo Router, garde d'accès `Stack.Protected` selon l'état : `signed_out → needs_profile → needs_couple → waiting_partner → ready` |
-| Plateformes | Web d'abord (PWA installable, `npm run build:web`, hébergée sur Vercel) ; mêmes écrans en natif. Les différences passent par des fichiers `*.web.ts(x)` : push, fichiers, routage des notifications, onglets |
+| Plateformes | Web d'abord (PWA installable, `npm run build:web`, publiée sur GitHub Pages) ; mêmes écrans en natif. Les différences passent par des fichiers `*.web.ts(x)` : push, fichiers, routage des notifications, onglets |
 | Onglets | Web : barre flottante en verre dépoli (`(tabs)/_layout.web.tsx`). Natif : `NativeTabs` (Liquid Glass sur iOS 26) |
 | Données | TanStack Query (cache, chargements, erreurs, nouvelles tentatives) ; un hook par domaine dans `src/hooks` |
 | Temps réel | `RealtimeSync` : un canal par couple, chaque changement invalide les clés de cache concernées |

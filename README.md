@@ -4,7 +4,7 @@ Application privée réservée à **Ryan et Marie** : attentions instantanées, 
 question du jour à révélation simultanée, calendrier de notre histoire, humeurs, jeux et espace « On se retrouve ».
 
 - **App** : React Native + Expo SDK 58 (Expo Router, React Compiler), publiée comme **app web installable**
-  (PWA hébergée sur Vercel) ; la même base peut aussi produire des apps natives iOS / Android
+  (PWA publiée sur GitHub Pages) ; la même base peut aussi produire des apps natives iOS / Android
 - **Backend** : Supabase (Postgres + RLS, Auth OTP e-mail, Storage privé, Realtime, Edge Functions, pg_cron)
 - **Push** : Web Push standard (VAPID) pour la PWA, Expo Push pour le natif, déclenchés par des triggers Postgres
 

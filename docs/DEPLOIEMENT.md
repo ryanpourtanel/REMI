@@ -7,12 +7,11 @@ notifications, sans App Store ni compte Apple Developer.
 Il faut compter environ 45 minutes la première fois. Tout est gratuit :
 
 - un compte [Supabase](https://supabase.com), qui stocke les données ;
-- un compte [Vercel](https://vercel.com), qui héberge le site (connexion avec GitHub) ;
-- un ordinateur avec [Node.js 20+](https://nodejs.org), pour quelques commandes (étapes 1.2, 1.5 et 2.1).
+- un ordinateur avec [Node.js 20+](https://nodejs.org), pour quelques commandes (étapes 1.2 et 1.5).
 
 > Le dépôt GitHub peut être public : il ne contient ni données ni secret. La confidentialité repose sur
 > la connexion par code e-mail réservée à vos deux adresses, et sur les règles de sécurité de la base (RLS).
-> Les clés secrètes ne vont **jamais** dans le dépôt : uniquement dans Supabase et Vercel.
+> Les clés secrètes ne vont **jamais** dans le dépôt : uniquement dans les secrets Supabase.
 
 ---
 
@@ -54,7 +53,7 @@ Générez une paire de clés pour les notifications web (VAPID), une fois pour t
 ```bash
 npx web-push generate-vapid-keys
 ```
-Gardez les deux clés de côté. La **publique** ira aussi dans Vercel (étape 2.2) ; la **privée** reste
+Gardez les deux clés de côté. La **publique** ira aussi dans les variables GitHub (étape 2.2) ; la **privée** reste
 uniquement dans Supabase, ne la collez nulle part ailleurs.
 ```bash
 npx supabase secrets set VAPID_PUBLIC_KEY=<CLE_PUBLIQUE> VAPID_PRIVATE_KEY=<CLE_PRIVEE> VAPID_SUBJECT=mailto:<votre-adresse>
@@ -75,29 +74,35 @@ select cron.schedule('remi-date-reminders', '0 8 * * *', $$select public.send_da
 
 ---
 
-## 2. Le site (Vercel)
+## 2. Le site (GitHub Pages)
 
-### 2.1 Clés publiques Supabase
-**Project Settings → API** : notez la *Project URL* et la clé **anon public**. Cette clé est publique
-par nature : la sécurité repose sur les règles RLS, pas sur elle. Ne prenez **jamais** la clé
+Le site est construit et publié automatiquement par GitHub (`.github/workflows/pages.yml`) à chaque
+modification de `main`, à l'adresse **https://ryanpourtanel.github.io/REMI/**.
+
+### 2.1 Activer GitHub Pages (une seule fois)
+Dépôt → **Settings → Pages → Build and deployment → Source : GitHub Actions**.
+
+### 2.2 Relier le site à Supabase
+Dans **Project Settings → API** de Supabase, notez la *Project URL* et la clé **anon public**. Ces
+valeurs sont publiques par nature : la sécurité repose sur les règles RLS. Ne prenez **jamais** la clé
 `service_role`.
 
-### 2.2 Importer le dépôt
-1. Sur [vercel.com](https://vercel.com), connectez-vous avec GitHub, puis **Add New → Project**.
-2. Choisissez le dépôt **REMI**. Vercel lit `vercel.json` : rien à régler côté build.
-3. Dans **Environment Variables**, ajoutez :
+Dépôt → **Settings → Secrets and variables → Actions → onglet Variables**, ajoutez :
 
-   | Nom | Valeur |
-   |---|---|
-   | `EXPO_PUBLIC_SUPABASE_URL` | la Project URL (2.1) |
-   | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | la clé anon public (2.1) |
-   | `EXPO_PUBLIC_VAPID_PUBLIC_KEY` | la clé VAPID **publique** (1.5) |
+| Nom | Valeur |
+|---|---|
+| `EXPO_PUBLIC_SUPABASE_URL` | la Project URL |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | la clé anon public |
+| `EXPO_PUBLIC_VAPID_PUBLIC_KEY` | la clé VAPID **publique** (1.5) |
 
-4. **Deploy**. Après une à deux minutes, vous obtenez une adresse du type `https://remi-xxxx.vercel.app`.
-   Chaque modification poussée sur GitHub redéploie le site automatiquement.
+Puis **Actions → Site web → Run workflow** pour reconstruire le site avec ces valeurs.
 
 ### 2.3 Prévenir Supabase de l'adresse du site
-**Authentication → URL Configuration** : mettez l'adresse Vercel dans **Site URL**.
+**Authentication → URL Configuration** : **Site URL** = `https://ryanpourtanel.github.io/REMI/`.
+
+> Autre hébergeur possible : Vercel (`vercel.json` est prêt). Importez le dépôt, ajoutez les trois
+> mêmes variables dans **Environment Variables**, sans `REMI_BASE_PATH` puisque le site est alors à la
+> racine de son domaine.
 
 ### 2.4 Installer sur vos téléphones
 - **iPhone** (iOS 16.4 ou plus récent) : ouvrez l'adresse dans **Safari**, touchez **Partager**, puis
@@ -126,9 +131,9 @@ vibrations au toucher sur iPhone (Safari ne les permet pas).
 |---|---|
 | « Cette adresse n'est pas autorisée » | Adresse absente de `private.allowed_emails` ou hook non branché (1.3). |
 | Pas de code reçu | Modèle d'e-mail sans `{{ .Token }}` ; limites du SMTP intégré ; dossier spam. |
-| Pas de notification | `select push_status from notifications order by created_at desc limit 5;` : `not_configured` → étape 1.4 ; `no_token` → notifications pas activées sur ce téléphone (sur iPhone : app ouverte depuis l'icône ?) ; erreur `web:` → clés VAPID (1.5 et 2.2) différentes entre Supabase et Vercel. |
+| Pas de notification | `select push_status from notifications order by created_at desc limit 5;` : `not_configured` → étape 1.4 ; `no_token` → notifications pas activées sur ce téléphone (sur iPhone : app ouverte depuis l'icône ?) ; erreur `web:` → clés VAPID (1.5 et 2.2) différentes entre Supabase et GitHub. |
 | « Activer les notifications » ne fait rien sur iPhone | Rémi est ouvert dans Safari et non depuis l'icône (2.4), ou iOS antérieur à 16.4. Si vous avez refusé : Réglages → Notifications → Rémi. |
-| Écran « Configuration requise » | Variables d'environnement absentes dans Vercel (2.2) : ajoutez-les puis **Redeploy**. |
+| Écran « Configuration requise » | Variables absentes (2.2) : ajoutez-les puis relancez **Actions → Site web → Run workflow**. |
 
 ## 5. Sauvegardes, export et suppression
 - Le plan Supabase Pro inclut des sauvegardes quotidiennes ; en gratuit, exportez régulièrement (`npx supabase db dump`).

@@ -37,7 +37,9 @@ function base64UrlToUint8Array(base64Url: string) {
 
 export async function registerServiceWorker() {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
-  return navigator.serviceWorker.register('/sw.js', { scope: '/' });
+  // Sous-chemin éventuel (GitHub Pages : /REMI), fourni par Expo à partir de app.config.js.
+  const base = (process.env.EXPO_BASE_URL ?? '').replace(/\/+$/, '');
+  return navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/` });
 }
 
 /**
