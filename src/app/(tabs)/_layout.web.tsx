@@ -49,8 +49,10 @@ export default function TabsLayout() {
   }, [userId]);
 
   return (
-    <Tabs style={{ flex: 1, backgroundColor: c.background }}>
-      <TabSlot />
+    // La hauteur doit rester celle de l'écran : sinon les conteneurs grandissent avec le contenu
+    // et plus rien ne défile (la page elle-même ne défile pas, comme dans une app native).
+    <Tabs style={[styles.fill, { backgroundColor: c.background }]}>
+      <TabSlot style={styles.fill} />
       <TabList
         style={[
           styles.bar,
@@ -110,6 +112,7 @@ function TabButton({ label, icon, c, isFocused, onPress, ref, ...rest }: ButtonP
 }
 
 const styles = StyleSheet.create({
+  fill: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0, overflow: 'hidden' },
   bar: {
     position: 'absolute',
     left: 12,
